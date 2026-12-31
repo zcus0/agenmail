@@ -40,6 +40,8 @@ export interface MessageSummaryDto {
   attachmentCount: number;
   seen: boolean;
   urls: { self: string; raw: string };
+  /** Present on admin (unified) listings; the mailbox this message belongs to. */
+  mailboxAddress?: string | null;
 }
 
 export interface AttachmentDto {
@@ -106,6 +108,15 @@ export async function parseJsonResponse<T>(response: Response): Promise<T> {
     );
   }
   return (await response.json()) as T;
+}
+
+/** The shape MessageDetail depends on; implemented by MailboxClient and the admin unified client. */
+export interface MessageClient {
+  message(id: string): Promise<MessageDetailDto>;
+  markSeen(id: string): Promise<MessageSummaryDto>;
+  deleteMessage(id: string): Promise<void>;
+  downloadRaw(messageId: string, subject: string): Promise<void>;
+  downloadAttachment(attachment: AttachmentDto): Promise<void>;
 }
 
 export class MailboxClient {

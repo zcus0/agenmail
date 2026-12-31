@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ApiError, AttachmentDto, MailboxClient, MailIntent, MessageDetailDto, MessageSummaryDto } from "../lib/api";
+import type { ApiError, AttachmentDto, MessageClient, MailIntent, MessageDetailDto, MessageSummaryDto } from "../lib/api";
 import { cx } from "../lib/cx";
 import { formatBytes, fullDate, hostOf, truncateMiddle } from "../lib/format";
 import { hasRemoteImages, MessageBody } from "./MessageBody";
@@ -51,7 +51,7 @@ function AttachmentChip({
   client,
 }: {
   attachment: AttachmentDto;
-  client: MailboxClient;
+  client: MessageClient;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ export function MessageDetail({
   onDeleted,
   onSeen,
 }: {
-  client: MailboxClient;
+  client: MessageClient;
   summary: MessageSummaryDto;
   onClose: () => void;
   onDeleted: (id: string) => void;

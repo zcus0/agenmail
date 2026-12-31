@@ -44,7 +44,16 @@ export async function ingestEmail(env: Env, envelope: IngestEnvelope, raw: Array
   if (!domain) return { accepted: false, reason: "domain_not_routed" };
 
   const address = `${recipient.local}@${recipient.domain}`;
-  const mailbox = await env.DB.prepare("SELECT * FROM mailboxes WHERE address = ?1").bind(address).first<MailboxRow>();
+  let mailbox = await env.DB.prepare("SELECT * FROM mailboxes WHERE address = ?1").bind(address).first<MailboxRow>();
+  if (!mailbox) {
+    // Batch / alias address: look up the owning mailbox through mailbox_aliases.
+    const alias = await env.DB.prepare(
+      "SELECT m.* FROM mailbox_aliases a JOIN mailboxes m ON m.id = a.mailbox_id WHERE a.address = ?1",
+    )
+      .bind(address)
+      .first<MailboxRow>();
+    mailbox = alias ?? null;
+  }
   if (!mailbox) return { accepted: false, reason: "unknown_mailbox" };
   if (mailbox.status !== "active") return { accepted: false, reason: "mailbox_inactive" };
   if (mailbox.expires_at !== null && mailbox.expires_at <= Date.now()) {

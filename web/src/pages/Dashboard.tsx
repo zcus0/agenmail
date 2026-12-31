@@ -1,8 +1,9 @@
-import {
+﻿import {
   ArrowUpRight,
   ChevronDown,
   ChevronRight,
   Clock,
+  Cloud as CloudIcon,
   Eye,
   EyeOff,
   Globe,
@@ -18,11 +19,14 @@ import {
   RefreshCw,
   RotateCw,
   Search,
+  Settings2,
   Trash2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CopyButton, IconButton } from "../components/ui";
+import { CloudflareSheet } from "../components/CloudflareSheet";
+import { CreateMailboxSheet } from "../components/CreateMailboxSheet";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useToast } from "../components/Toast";
 import {
@@ -31,17 +35,10 @@ import {
   type AdminDomain,
   type AdminMailbox,
   type AdminStats,
+  type ConfigureDomainResult,
 } from "../lib/admin";
-import type { CreatedMailboxDto } from "../lib/api";
 import { cx } from "../lib/cx";
 import { expiryLabel, formatBytes, fullDate, relativeTime } from "../lib/format";
-
-const TTL_OPTIONS = [
-  { value: "never", label: "Never expires" },
-  { value: "3600", label: "1 hour" },
-  { value: "86400", label: "24 hours" },
-  { value: "604800", label: "7 days" },
-];
 
 function slugOf(accessUrl: string): string {
   const index = accessUrl.indexOf("/m/");
@@ -71,223 +68,6 @@ function StatCard({
   );
 }
 
-function CreateMailboxSheet({
-  domains,
-  onClose,
-  onCreated,
-}: {
-  domains: AdminDomain[];
-  onClose: () => void;
-  onCreated: () => void;
-}) {
-  const [domain, setDomain] = useState("random");
-  const [local, setLocal] = useState("");
-  const [ttl, setTtl] = useState("never");
-  const [label, setLabel] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<CreatedMailboxDto | null>(null);
-  const [revealed, setRevealed] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const mailbox = await admin.createMailbox({
-        domain,
-        local: local.trim() || undefined,
-        label: label.trim() || undefined,
-        ttl: ttl === "never" ? undefined : Number(ttl),
-      });
-      setCreated(mailbox);
-      setRevealed(false);
-      onCreated();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create the mailbox");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center animate-fade sm:items-center">
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px] dark:bg-black/60" onClick={onClose} aria-hidden />
-      <div className="relative w-full max-w-[520px] animate-sheet rounded-t-[28px] border border-hairline bg-surface p-5 pb-safe card-shadow sm:rounded-ios">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-[18px] font-semibold tracking-tight">New mailbox</h2>
-            <p className="mt-0.5 text-[12px] text-secondary">Provisioned through POST /api/v1/mailboxes</p>
-          </div>
-          <IconButton aria-label="Close" onClick={onClose}>
-            <X className="size-4" />
-          </IconButton>
-        </div>
-
-        {created ? (
-          <div className="mt-4 animate-fade">
-            <div className="rounded-2xl border border-accent/25 bg-accent-soft p-4">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Mailbox ready</div>
-              <div className="mt-1.5 flex items-center gap-1">
-                <code className="min-w-0 truncate font-mono text-[15px] font-semibold">{created.address}</code>
-                <CopyButton value={created.address} />
-              </div>
-            </div>
-
-            <div className="mt-3 rounded-2xl border border-hairline bg-canvas p-3">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
-                <span className="flex items-center gap-1.5">
-                  <KeyRound className="size-3.5" /> API key
-                </span>
-                <span className="font-normal normal-case tracking-normal text-tertiary">shown once</span>
-              </div>
-              <div className="mt-1.5 flex items-center gap-1">
-                <code className="min-w-0 flex-1 truncate font-mono text-[12px]">
-                  {revealed ? created.apiKey : `${created.apiKeyPrefix}${"•".repeat(16)}`}
-                </code>
-                <button
-                  type="button"
-                  aria-label={revealed ? "Hide API key" : "Show API key"}
-                  onClick={() => setRevealed((value) => !value)}
-                  className="rounded-full p-1.5 text-secondary transition hover:text-label"
-                >
-                  {revealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-                <CopyButton value={created.apiKey} label="API key copied" />
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2.5">
-              <div className="flex items-stretch gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.open(created.accessUrl, "_blank", "noopener")}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13.5px] font-semibold text-white transition active:scale-[0.99]"
-                >
-                  Open inbox <ArrowUpRight className="size-4" />
-                </button>
-                <CopyButton
-                  value={created.accessUrl}
-                  label="Link copied"
-                  text="Copy link"
-                  className="rounded-xl border border-hairline bg-canvas px-3.5"
-                />
-              </div>
-              <div className="flex items-center justify-between px-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreated(null);
-                    setLocal("");
-                    setLabel("");
-                  }}
-                  className="rounded-full px-2 py-1 text-[12.5px] font-medium text-secondary"
-                >
-                  Create another
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full px-2 py-1 text-[12.5px] font-semibold text-accent"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="mt-4 space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
-                  Domain
-                </span>
-                <div className="relative">
-                  <select
-                    value={domain}
-                    onChange={(event) => setDomain(event.target.value)}
-                    className="w-full appearance-none rounded-xl border border-hairline bg-canvas px-3 py-2.5 pr-9 text-[14px] outline-none focus:border-accent"
-                  >
-                    <option value="random">Random domain</option>
-                    {domains
-                      .filter((entry) => entry.active)
-                      .map((entry) => (
-                        <option key={entry.domain} value={entry.domain}>
-                          {entry.domain}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-secondary" />
-                </div>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
-                  Address <span className="font-normal normal-case tracking-normal text-tertiary">· optional</span>
-                </span>
-                <input
-                  value={local}
-                  onChange={(event) => setLocal(event.target.value)}
-                  placeholder="budi.santoso"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-[14px] outline-none placeholder:text-tertiary focus:border-accent"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="mb-1 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
-                  Lifetime
-                </span>
-                <div className="relative">
-                  <select
-                    value={ttl}
-                    onChange={(event) => setTtl(event.target.value)}
-                    className="w-full appearance-none rounded-xl border border-hairline bg-canvas px-3 py-2.5 pr-9 text-[14px] outline-none focus:border-accent"
-                  >
-                    {TTL_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-secondary" />
-                </div>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
-                  Label <span className="font-normal normal-case tracking-normal text-tertiary">· optional</span>
-                </span>
-                <input
-                  value={label}
-                  onChange={(event) => setLabel(event.target.value)}
-                  placeholder="qa-run-42"
-                  className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-[14px] outline-none placeholder:text-tertiary focus:border-accent"
-                />
-              </label>
-            </div>
-
-            {error ? <p className="px-1 text-[13px] text-danger">{error}</p> : null}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-[15px] font-semibold text-white transition active:scale-[0.99] disabled:opacity-50"
-            >
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-              {busy ? "Provisioning…" : "Create mailbox"}
-            </button>
-          </form>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function MailboxSheet({
   mailbox,
   onClose,
@@ -308,6 +88,21 @@ function MailboxSheet({
   const [confirmKey, setConfirmKey] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [revealKey, setRevealKey] = useState(true);
+  const [addresses, setAddresses] = useState<string[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    admin
+      .mailboxAddresses(mailbox.id)
+      .then((result) => {
+        if (active) setAddresses(result.addresses);
+      })
+      .catch(() => {
+        if (active) setAddresses(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mailbox.id]);
 
   const run = async (key: string, work: () => Promise<void>) => {
     setBusy(key);
@@ -388,6 +183,30 @@ function MailboxSheet({
             </IconButton>
           </div>
         </div>
+
+        {addresses && addresses.length > 1 ? (
+          <div className="mt-4 rounded-2xl border border-hairline bg-canvas p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-secondary">
+                Addresses <span className="font-normal normal-case tracking-normal text-tertiary">· {addresses.length}</span>
+              </span>
+              <CopyButton
+                value={addresses.join("\n")}
+                label="All copied"
+                text="Copy all"
+                className="rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-[11px]"
+              />
+            </div>
+            <div className="mt-2 max-h-48 space-y-1 overflow-y-auto pr-1">
+              {addresses.map((address) => (
+                <div key={address} className="flex items-center gap-1 rounded-lg bg-surface px-2 py-1">
+                  <code className="min-w-0 flex-1 truncate font-mono text-[11.5px]">{address}</code>
+                  <CopyButton value={address} iconClassName="size-3.5" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-hairline bg-canvas px-3 py-2">
@@ -477,7 +296,7 @@ function MailboxSheet({
             <KeyRound className="size-4 shrink-0 text-secondary" />
             <div className="min-w-0 flex-1">
               <div className="text-[12.5px] font-medium">API key</div>
-              <div className="truncate font-mono text-[10.5px] text-tertiary">{mailbox.apiKeyPrefix}…</div>
+              <div className="truncate font-mono text-[10.5px] text-tertiary">{mailbox.apiKeyPrefix}â€¦</div>
             </div>
             {confirmKey ? (
               <div className="flex items-center gap-1">
@@ -487,7 +306,7 @@ function MailboxSheet({
                   disabled={busy === "key"}
                   className="rounded-full bg-warning px-2.5 py-1 text-[10.5px] font-semibold text-white"
                 >
-                  {busy === "key" ? "…" : "Confirm"}
+                  {busy === "key" ? "â€¦" : "Confirm"}
                 </button>
                 <button
                   type="button"
@@ -510,10 +329,10 @@ function MailboxSheet({
 
           {newKey ? (
             <div className="px-3 py-2.5">
-              <div className="text-[10px] uppercase tracking-[0.1em] text-tertiary">New key · shown once</div>
+              <div className="text-[10px] uppercase tracking-[0.1em] text-tertiary">New key Â· shown once</div>
               <div className="mt-1 flex items-center gap-1">
                 <code className="min-w-0 flex-1 truncate font-mono text-[11.5px]">
-                  {revealKey ? newKey : `am_live_${"•".repeat(16)}`}
+                  {revealKey ? newKey : `am_live_${"â€¢".repeat(16)}`}
                 </code>
                 <button
                   type="button"
@@ -549,7 +368,7 @@ function MailboxSheet({
                 mailbox.status === "active" ? "text-warning" : "text-success",
               )}
             >
-              {busy === "status" ? "…" : mailbox.status === "active" ? "Pause" : "Resume"}
+              {busy === "status" ? "â€¦" : mailbox.status === "active" ? "Pause" : "Resume"}
             </button>
           </div>
 
@@ -567,7 +386,7 @@ function MailboxSheet({
                   disabled={busy === "rotate"}
                   className="rounded-full bg-warning px-2.5 py-1 text-[10.5px] font-semibold text-white"
                 >
-                  {busy === "rotate" ? "…" : "Confirm"}
+                  {busy === "rotate" ? "â€¦" : "Confirm"}
                 </button>
                 <button
                   type="button"
@@ -602,7 +421,7 @@ function MailboxSheet({
                   disabled={busy === "delete"}
                   className="rounded-full bg-danger px-2.5 py-1 text-[10.5px] font-semibold text-white"
                 >
-                  {busy === "delete" ? "…" : "Delete"}
+                  {busy === "delete" ? "â€¦" : "Delete"}
                 </button>
                 <button
                   type="button"
@@ -628,13 +447,128 @@ function MailboxSheet({
   );
 }
 
+function DomainConfigureSheet({ domain, onClose }: { domain: AdminDomain; onClose: () => void }) {
+  const toast = useToast();
+  const [forward, setForward] = useState("");
+  const [busy, setBusy] = useState<"worker" | "forward" | null>(null);
+  const [result, setResult] = useState<ConfigureDomainResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (mode: "worker" | "forward") => {
+    if (busy) return;
+    const forwardList = forward.split(/[\s,]+/).map((value) => value.trim()).filter(Boolean);
+    if (mode === "forward" && forwardList.length === 0) {
+      setError("Enter at least one destination address");
+      return;
+    }
+    setBusy(mode);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await admin.configureDomain(domain.domain, mode === "forward" ? forwardList : []);
+      setResult(res);
+      toast(mode === "forward" ? "Forwarding set" : "Cloudflare configured");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Configuration failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center animate-fade sm:items-center">
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px] dark:bg-black/60" onClick={onClose} aria-hidden />
+      <div className="relative w-full max-w-[520px] animate-sheet rounded-t-[28px] border border-hairline bg-surface p-5 pb-safe card-shadow sm:rounded-ios">
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="text-[18px] font-semibold tracking-tight">{domain.domain}</h2>
+            <p className="mt-0.5 text-[12px] text-secondary">Auto-configure Email Routing in Cloudflare</p>
+          </div>
+          <IconButton aria-label="Close" onClick={onClose}>
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          <label className="block">
+            <span className="mb-1.5 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
+              Forward to (optional)
+            </span>
+            <input
+              value={forward}
+              onChange={(event) => setForward(event.target.value)}
+              placeholder="you@gmail.com"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-[13px] outline-none placeholder:text-tertiary focus:border-accent"
+            />
+            <span className="mt-1.5 block px-1 text-[11px] text-tertiary">
+              Leave empty to route all mail to this Worker. Forwarding destinations must be verified in Cloudflare first.
+            </span>
+          </label>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void run("worker")}
+              disabled={busy !== null}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
+            >
+              {busy === "worker" ? <Loader2 className="size-4 animate-spin" /> : <Globe className="size-4" />}
+              Route to Worker
+            </button>
+            <button
+              type="button"
+              onClick={() => void run("forward")}
+              disabled={busy !== null}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-[13px] font-semibold text-label disabled:opacity-50"
+            >
+              {busy === "forward" ? <Loader2 className="size-4 animate-spin" /> : <ArrowUpRight className="size-4" />}
+              Set forwarding
+            </button>
+          </div>
+
+          {error ? <p className="break-words text-[12.5px] text-danger">{error}</p> : null}
+
+          {result ? (
+            <div className="rounded-2xl border border-success/30 bg-success/5 p-3.5">
+              <div className="text-[12px] font-semibold text-success">
+                {result.mode === "forward" ? `Forwarding to ${result.forwardTo.join(", ")}` : "Routing to Worker"} configured
+              </div>
+              {result.dnsRecords.length > 0 ? (
+                <div className="mt-2.5 space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">DNS records</div>
+                  {result.dnsRecords.map((record, index) => (
+                    <div key={index} className="flex items-center gap-2 rounded-lg border border-hairline bg-canvas px-2.5 py-2">
+                      <span className="shrink-0 rounded bg-hairline/60 px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                        {record.type}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-mono text-[12px]">{record.name}</div>
+                        <div className="truncate font-mono text-[11px] text-tertiary">{record.content}</div>
+                      </div>
+                      <CopyButton value={`${record.type} ${record.name} ${record.content}`} label="Copied" />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard({
   onLogin,
   onOpenInbox,
+  onOpenMail,
   onHome,
 }: {
   onLogin: () => void;
   onOpenInbox: (slug: string) => void;
+  onOpenMail: () => void;
   onHome: () => void;
 }) {
   const toast = useToast();
@@ -654,6 +588,8 @@ export function Dashboard({
   const [domainError, setDomainError] = useState<string | null>(null);
   const [confirmDomain, setConfirmDomain] = useState<string | null>(null);
   const [busyDomain, setBusyDomain] = useState<string | null>(null);
+  const [configuring, setConfiguring] = useState<AdminDomain | null>(null);
+  const [cloudflareOpen, setCloudflareOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -781,6 +717,16 @@ export function Dashboard({
             Dashboard
           </span>
           <div className="flex-1" />
+          <button
+            type="button"
+            onClick={onOpenMail}
+            className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1.5 text-[12.5px] font-medium text-secondary transition hover:text-label"
+          >
+            <InboxIcon className="size-3.5 text-accent" /> Webmail
+          </button>
+          <IconButton aria-label="Cloudflare" onClick={() => setCloudflareOpen(true)} title="Cloudflare">
+            <CloudIcon className="size-4" />
+          </IconButton>
           <ThemeToggle />
           <IconButton aria-label="Refresh" onClick={refresh} disabled={refreshing}>
             <RefreshCw className={cx("size-4", refreshing && "animate-spin")} />
@@ -865,6 +811,9 @@ export function Dashboard({
                     </div>
                   ) : (
                     <>
+                      <IconButton aria-label={`Configure ${entry.domain} in Cloudflare`} onClick={() => setConfiguring(entry)}>
+                        <Settings2 className="size-4" />
+                      </IconButton>
                       <button
                         type="button"
                         role="switch"
@@ -1024,10 +973,10 @@ export function Dashboard({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-tertiary">
                         <span>{mailbox.messageCount ?? 0} messages</span>
-                        {unread > 0 ? <span className="font-medium text-accent">· {unread} unread</span> : null}
-                        <span>·</span>
+                        {unread > 0 ? <span className="font-medium text-accent">Â· {unread} unread</span> : null}
+                        <span>Â·</span>
                         <span>{mailbox.lastMessageAt ? relativeTime(mailbox.lastMessageAt) : "no mail yet"}</span>
-                        <span>·</span>
+                        <span>Â·</span>
                         <span>{expiryLabel(mailbox.expiresAt)}</span>
                       </div>
                     </button>
@@ -1066,6 +1015,14 @@ export function Dashboard({
           onChanged={load}
           onOpenInbox={(slug) => onOpenInbox(slug)}
         />
+      ) : null}
+
+      {configuring ? (
+        <DomainConfigureSheet domain={configuring} onClose={() => setConfiguring(null)} />
+      ) : null}
+
+      {cloudflareOpen ? (
+        <CloudflareSheet onClose={() => setCloudflareOpen(false)} onChanged={() => void load()} />
       ) : null}
     </div>
   );

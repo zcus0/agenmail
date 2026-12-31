@@ -21,7 +21,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     }
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#050507" : "#f2f2f7");
+      ?.setAttribute("content", theme === "dark" ? "#1a1b1e" : "#f2f2f7");
   }, [theme]);
 
   return (

@@ -4,6 +4,8 @@ import { Dashboard } from "./pages/Dashboard";
 import { Inbox } from "./pages/Inbox";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
+import { Mail } from "./pages/Mail";
+import { Settings } from "./pages/Settings";
 
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
@@ -24,19 +26,26 @@ export default function App() {
   const token = inboxMatch?.[1] ? decodeURIComponent(inboxMatch[1]) : null;
   const isLogin = path === "/login" || path === "/login/";
   const isDashboard = path === "/dashboard" || path === "/dashboard/";
+  const isMail = path === "/mail" || path === "/mail/";
+  const isSettings = path === "/settings" || path === "/settings/";
 
   return (
     <ToastProvider>
       {token ? (
         <Inbox key={token} token={token} onHome={() => navigate("/")} />
       ) : isLogin ? (
-        <Login onDone={() => navigate("/dashboard")} onHome={() => navigate("/")} />
+        <Login onDone={() => navigate("/mail")} onHome={() => navigate("/")} />
       ) : isDashboard ? (
         <Dashboard
           onLogin={() => navigate("/login")}
           onHome={() => navigate("/")}
           onOpenInbox={(slug) => navigate(`/m/${encodeURIComponent(slug)}`)}
+          onOpenMail={() => navigate("/mail")}
         />
+      ) : isMail ? (
+        <Mail onLogin={() => navigate("/login")} onDashboard={() => navigate("/dashboard")} onSettings={() => navigate("/settings")} />
+      ) : isSettings ? (
+        <Settings onLogin={() => navigate("/login")} onMail={() => navigate("/mail")} />
       ) : (
         <Landing onSignIn={() => navigate("/login")} />
       )}

@@ -3,11 +3,11 @@ import {
   Check,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   Lock,
   Mail,
   ShieldCheck,
+  UserRound,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { admin, isUnauthorized } from "../lib/admin";
@@ -19,7 +19,8 @@ type Status = "idle" | "busy" | "success";
 
 export function Login({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
   const toast = useToast();
-  const [token, setToken] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [reveal, setReveal] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -37,11 +38,11 @@ export function Login({ onDone, onHome }: { onDone: () => void; onHome: () => vo
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (status !== "idle" || token.trim() === "") return;
+    if (status !== "idle" || username.trim() === "" || password === "") return;
     setStatus("busy");
     setError(null);
     try {
-      await admin.login(token.trim());
+      await admin.login({ username: username.trim(), password });
       setStatus("success");
       toast("Signed in");
       setTimeout(onDone, 780);
@@ -119,7 +120,7 @@ export function Login({ onDone, onHome }: { onDone: () => void; onHome: () => vo
 
               <label className="mt-5 block">
                 <span className="mb-1.5 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
-                  Admin token
+                  Username
                 </span>
                 <div
                   className={cx(
@@ -127,21 +128,45 @@ export function Login({ onDone, onHome }: { onDone: () => void; onHome: () => vo
                     error ? "border-danger/60" : "border-hairline focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10",
                   )}
                 >
-                  <KeyRound className="ml-3 size-4 shrink-0 text-tertiary" />
+                  <UserRound className="ml-3 size-4 shrink-0 text-tertiary" />
                   <input
-                    value={token}
-                    onChange={(event) => setToken(event.target.value)}
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    type="text"
+                    autoComplete="username"
+                    placeholder="admin"
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    className="min-w-0 flex-1 bg-transparent px-2.5 py-2.5 text-[13px] outline-none placeholder:text-tertiary"
+                  />
+                </div>
+              </label>
+
+              <label className="mt-3 block">
+                <span className="mb-1.5 block px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
+                  Password
+                </span>
+                <div
+                  className={cx(
+                    "flex items-center rounded-xl border bg-canvas transition-all duration-200",
+                    error ? "border-danger/60" : "border-hairline focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10",
+                  )}
+                >
+                  <Lock className="ml-3 size-4 shrink-0 text-tertiary" />
+                  <input
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
                     onKeyDown={readModifiers}
                     onKeyUp={readModifiers}
                     type={reveal ? "text" : "password"}
                     autoComplete="current-password"
-                    placeholder="paste token"
+                    placeholder="password"
                     spellCheck={false}
-                    className="min-w-0 flex-1 bg-transparent px-2.5 py-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-tertiary"
+                    className="min-w-0 flex-1 bg-transparent px-2.5 py-2.5 text-[13px] outline-none placeholder:text-tertiary"
                   />
                   <button
                     type="button"
-                    aria-label={reveal ? "Hide token" : "Show token"}
+                    aria-label={reveal ? "Hide password" : "Show password"}
                     onClick={() => setReveal((value) => !value)}
                     className="mr-1 rounded-full p-1.5 text-secondary transition hover:text-label"
                   >
@@ -162,7 +187,7 @@ export function Login({ onDone, onHome }: { onDone: () => void; onHome: () => vo
 
               <button
                 type="submit"
-                disabled={status === "busy" || token.trim() === ""}
+                disabled={status === "busy" || username.trim() === "" || password === ""}
                 className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-[15px] font-semibold text-white shadow-[0_12px_28px_-16px_var(--accent)] transition-all active:scale-[0.99] disabled:opacity-50"
               >
                 {status === "busy" ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}

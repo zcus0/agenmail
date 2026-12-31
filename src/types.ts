@@ -6,6 +6,16 @@ export interface Env {
   TOKEN_PEPPER: string;
   /** Bearer token for /api/v1/admin/*. */
   ADMIN_TOKEN: string;
+  /** Dashboard admin username (username+password login). */
+  ADMIN_USERNAME?: string;
+  /** Dashboard admin password (username+password login). */
+  ADMIN_PASSWORD?: string;
+  /** Cloudflare API token (Email Routing + Zone DNS edit) for auto-config. */
+  CF_API_TOKEN?: string;
+  /** Cloudflare account id owning the zones. */
+  CF_ACCOUNT_ID?: string;
+  /** Worker name to route a zone catch-all to (default "agentmail"). */
+  CF_EMAIL_WORKER?: string;
   /** Absolute origin used in accessUrl; empty = derive from the request. */
   PUBLIC_BASE_URL?: string;
   /** Domain picked when a create request omits `domain`. */
